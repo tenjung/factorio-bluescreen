@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 import { loadedWorld } from "./factorio-loaded-world";
+import { factorioLogPath } from "./factorio-log";
 
 const run = promisify(execFile);
 const worldName = /^world-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z\.zip$/;
@@ -69,7 +70,7 @@ export async function switchWorld(
   const target = join(saves, name);
   const staged = `${target}.pending`;
   const checkpoint = `before-switch-${new Date().toISOString().replace(/[:.]/g, "-")}`;
-  const log = join(homedir(), "Library/Logs/factorio-server.log");
+  const log = factorioLogPath(root);
   let stopped = false;
   let copied = false;
   let started = false;

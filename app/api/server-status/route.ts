@@ -1,3 +1,4 @@
+import { connectionError, factorioLogPath, summarizeOperations } from "@/lib/factorio-log";
 import { loadedWorld } from "@/lib/factorio-loaded-world";
 import { factorioSaveFiles } from "@/lib/factorio-save-files";
 import { historyLimits, recentLimits } from "@/lib/factorio-list-limits";
@@ -18,43 +19,9 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { execFile } from "node:child_process";
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { homedir } from "node:os";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
-const connectionError =
-  /(?:connection (?:request )?(?:timed out|rejected)|(?:failed|unable) to (?:connect|establish connection)|disconnecting.*(?:timeout|timed out)|\b(?:version|mod) mismatch\b)/i;
-
-function summarizeOperations(
-  lines: string[],
-  saves: { name: string; modified: string }[] | null,
-) {
-  let started: { name: string; seconds: number } | undefined;
-  let lastSave: { modified: string | null; durationMs: number | null } | null =
-    null;
-  let connectionErrors = 0;
-  for (const line of lines) {
-    if (line.includes("[CHAT]")) continue;
-    if (line.includes("Starting RCON interface")) {
-      started = undefined;
-      connectionErrors = 0;
-    }
-    if (connectionError.test(line)) connectionErrors++;
-    const save = /^(\d+\.\d+) .*Saving to (.+?)(?: \([^)]*\))?\.$/.exec(line);
-    if (save) started = { name: save[2], seconds: Number(save[1]) };
-    const done = /^(\d+\.\d+) .*Saving finished\s*$/.exec(line);
-    if (!done || !started) continue;
-    const elapsed = Number(done[1]) - started.seconds;
-    const name = started.name.split("/").at(-1) ?? "";
-    const zip = name.endsWith(".zip") ? name : `${name}.zip`;
-    lastSave = {
-      modified: saves?.find((file) => file.name === zip)?.modified ?? null,
-      durationMs: elapsed >= 0 ? Math.round(elapsed * 1000) : null,
-    };
-    started = undefined;
-  }
-  return { lastSave, connectionErrors };
-}
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
@@ -321,7 +288,7 @@ async function handle(
         if (request.method === "GET") {
           const { stdout } = await run(
             "/usr/bin/tail",
-            ["-n", "400", join(homedir(), "Library/Logs/factorio-server.log")],
+            ["-n", "400", factorioLogPath(root)],
             { timeout: 3000 },
           );
           return Response.json(
@@ -427,7 +394,7 @@ async function readFactorioStatus() {
         : Promise.resolve(null),
       run(
         "/usr/bin/tail",
-        ["-n", "5000", join(homedir(), "Library/Logs/factorio-server.log")],
+        ["-n", "5000", factorioLogPath(root)],
         { timeout: 3000 },
       ),
       readdir(join(root, "data/saves"), { withFileTypes: true }),
@@ -468,7 +435,7 @@ async function readFactorioStatus() {
     ? lines
         .filter(
           (line) =>
-            /\[(JOIN|LEAVE)\]|Saving (to |finished)|Hosting game|Changing state/.test(
+            /\[(JOIN|LEAVE)\]|Saving (to |game as |map as |finished)|Hosting game|changing state/i.test(
               line,
             ) &&
             !/\[CHAT\]|https?:|password|token|(?:\d{1,3}\.){3}\d{1,3}/i.test(
@@ -517,7 +484,7 @@ const factorioStatusStream = createFactorioLogStream(
       .filter(
         (line) =>
           !line.includes("[CHAT]") &&
-          (/\[(JOIN|LEAVE)\]|Saving (to |finished)|Hosting game|changing state|Starting RCON interface|Goodbye/i.test(
+          (/\[(JOIN|LEAVE)\]|Saving (to |game as |map as |finished)|Hosting game|changing state|Starting RCON interface|Goodbye/i.test(
             line,
           ) ||
             connectionError.test(line)),

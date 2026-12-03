@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { isIPv4 } from "node:net";
-import { homedir, networkInterfaces } from "node:os";
-import { join } from "node:path";
+import { networkInterfaces } from "node:os";
+import { factorioLogPath } from "./factorio-log";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
@@ -11,7 +11,7 @@ export async function factorioAddresses() {
     run("/sbin/route", ["-n", "get", "default"], { timeout: 1500 }),
     run(
       "/usr/bin/tail",
-      ["-n", "5000", join(homedir(), "Library/Logs/factorio-server.log")],
+      ["-n", "5000", factorioLogPath()],
       {
         timeout: 2000,
         maxBuffer: 4 * 1024 * 1024,

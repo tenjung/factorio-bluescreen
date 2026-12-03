@@ -2,13 +2,10 @@ import { recentLimits } from "./factorio-list-limits";
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { watch, type FSWatcher } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
+import { factorioLogPath } from "./factorio-log";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
-const file = "factorio-server.log";
-const folder = join(homedir(), "Library/Logs");
 export const chatStreamHeaders = {
   "Content-Type": "text/event-stream; charset=utf-8",
   "Cache-Control": "no-store, no-transform",
@@ -21,7 +18,7 @@ export function createFactorioLogStream(
 ) {
   const listeners = new Set<(snapshot: string | null) => void>();
   const awaiting = new Set<(snapshot: string | null) => void>();
-  let watcher: FSWatcher | undefined;
+  let stopWatching: (() => void) | undefined;
   let pending: ReturnType<typeof setTimeout> | undefined;
   let snapshot: string | undefined;
   let reading = false;
@@ -38,20 +35,20 @@ export function createFactorioLogStream(
     if (reading) return;
     reading = true;
     try {
-      while (dirty && watcher) {
+      while (dirty && stopWatching) {
         dirty = false;
         const reread = force;
         force = false;
         const { stdout } = await run(
           "/usr/bin/tail",
-          ["-n", "400", join(folder, file)],
+          ["-n", "400", factorioLogPath()],
           { timeout: 3000 },
         );
         const selected = selectLines(stdout.split("\n"));
         const revision = JSON.stringify(selected);
         if (!reread && revision === logRevision) continue;
         const next = JSON.stringify(await load(selected));
-        if (!watcher) break;
+        if (!stopWatching) break;
         const changed = revision !== logRevision || snapshot === undefined;
         logRevision = revision;
         snapshot = next;
@@ -73,6 +70,7 @@ export function createFactorioLogStream(
   }
 
   return function stream(request: Request) {
+    const logPath = factorioLogPath();
     const lastId = request.headers.get("last-event-id");
     const encoder = new TextEncoder();
     let finish = () => {};
@@ -96,8 +94,8 @@ export function createFactorioLogStream(
           awaiting.delete(listen);
           if (!listeners.size) {
             cleanup = setTimeout(() => {
-              watcher?.close();
-              watcher = undefined;
+              stopWatching?.();
+              stopWatching = undefined;
               snapshot = undefined;
               logRevision = undefined;
               clearTimeout(pending);
@@ -120,21 +118,44 @@ export function createFactorioLogStream(
         emit("retry: 3000\n\n");
         if (snapshot !== undefined && lastId && lastId !== snapshotId)
           listen(snapshot);
-        if (!watcher) {
+        if (!stopWatching) {
+          let watcher: FSWatcher | undefined;
+          let replaced = false;
+          const failed = () => {
+            stopWatching?.();
+            stopWatching = undefined;
+            for (const notify of listeners) notify(null);
+          };
+          const attach = () => {
+            watcher = watch(logPath, (event) => {
+              replaced ||= event === "rename";
+              changed();
+            });
+            watcher.on("error", failed);
+          };
+          const changed = () => {
+            if (!pending)
+              pending = setTimeout(() => {
+                pending = undefined;
+                if (replaced) {
+                  watcher?.close();
+                  try {
+                    attach();
+                    replaced = false;
+                  } catch {
+                    failed();
+                    return;
+                  }
+                }
+                void refresh();
+              }, 250);
+          };
+          // Watch the file itself: external-volume directory events can miss writes.
+          stopWatching = () => watcher?.close();
           try {
-            watcher = watch(folder, (_event, name) => {
-              if (name && name !== file) return;
-              if (!pending)
-                pending = setTimeout(() => {
-                  pending = undefined;
-                  void refresh();
-                }, 250);
-            });
-            watcher.on("error", () => {
-              for (const notify of listeners) notify(null);
-            });
+            attach();
           } catch {
-            finish();
+            failed();
             return;
           }
         }
