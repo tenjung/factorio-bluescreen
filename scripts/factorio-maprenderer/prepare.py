@@ -17,6 +17,8 @@ def prepare(output: Path, release: Path, version: str):
     # No backend, RCON, update requests or render-status polling on the public map.
     for script in ('render.js', 'source.js', 'server.js', 'update.js'):
         html = re.sub(r'\s*<script src="' + re.escape(script) + r'"></script>', '', html)
+    # The viewer fills its window; keep narrow embeds from scrolling sideways.
+    html = html.replace('</head>', '<style>html{overflow:hidden}</style></head>', 1)
     index.write_text(html)
     (release / 'index.html').write_text(
         '<!doctype html><meta charset="utf-8"><title>공장 지도</title>'

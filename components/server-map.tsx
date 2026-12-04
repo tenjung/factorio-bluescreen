@@ -76,6 +76,19 @@ export function ServerMap() {
             className="factory-map-frame"
             allowFullScreen
             referrerPolicy="no-referrer"
+            onLoad={(event) => {
+              // The viewer is a full-window app; on narrow frames its status bar overflows
+              // and shifts the map sideways. Same origin via the /factory-map rewrite.
+              try {
+                const root = event.currentTarget.contentDocument?.documentElement;
+                if (root) {
+                  root.style.overflow = "hidden";
+                  root.scrollLeft = 0;
+                }
+              } catch {
+                /* cross-origin preview: leave the viewer as it is */
+              }
+            }}
           />
           {full ? (
             <button type="button" className="factory-map-close" onClick={close} aria-label="전체 화면 닫기">

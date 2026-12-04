@@ -48,7 +48,8 @@
 }
 .factory-map-close {
   position: absolute;
-  top: max(12px, env(safe-area-inset-top));
+  /* Bottom right: the map viewer keeps its own status and controls along the top. */
+  bottom: calc(28px + env(safe-area-inset-bottom));
   right: max(12px, env(safe-area-inset-right));
   display: inline-flex;
   align-items: center;
