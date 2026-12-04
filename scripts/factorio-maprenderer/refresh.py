@@ -17,8 +17,13 @@ server = Path('/Volumes/External2TB/factorio-server')
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
+import sys
 with (root / 'refresh.lock').open('w') as lock:
-    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print('Another refresh is running; skipped.')
+        sys.exit(75)
     version = uuid.uuid4().hex
     run = root / 'runs' / version
     run.mkdir(parents=True)

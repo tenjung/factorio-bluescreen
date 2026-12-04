@@ -9,8 +9,8 @@
 - `prepare.py`: 버전별 `d-<32자리 hex>/` 아래에 정적 파일을 배치하고 서버 관리·RCON·업데이트·렌더 상태 조회 스크립트를 제외한다. 원본 세이브와 운영 경로 메타데이터는 제공하지 않는다.
 - `serve.py`: localhost 8090, published 정적 파일만 제공한다. 버전 경로는 immutable, 진입 HTML과 오류는 no-store이며 디렉터리 목록은 제공하지 않는다.
 
-LaunchAgent `com.factorio.maprenderer`가 정적 서버를 실행한다. Tailscale Funnel 8443은 8090을 전달하고 Vercel `/factory-map/:path*` 재작성으로 BLUESCREEN 지도 화면에 연결한다. 새벽 03:00 자동화는 `nightly.mjs`를 실행한다. 원본에 추출용 모드를 설치하거나 추출 복사본을 운영 세이브로 다시 넣지 않는다.
+LaunchAgent `com.factorio.maprenderer`가 정적 서버를 실행한다. Tailscale Funnel 8443은 8090을 전달하고 Vercel `/factory-map/:path*` 재작성으로 BLUESCREEN 지도 화면에 연결한다. 새벽 03:00 갱신은 LaunchAgent `com.factorio.maprenderer-nightly`(StartCalendarInterval)가 `nightly.mjs`를 실행한다. 결과는 저장소 일지에 자동 추가되고 로그는 `~/Library/Logs/factorio-maprenderer-nightly.log`에 남는다. 이전 Codex 자동화는 일시정지했다. 다른 갱신이 실행 중이면 `refresh.py`가 종료 코드 75로 건너뛴다. 원본에 추출용 모드를 설치하거나 추출 복사본을 운영 세이브로 다시 넣지 않는다.
 
 업적 검증은 원본 파일 불변까지 확인한다. 기존 세이브가 애초에 업적 획득 가능한 상태인지와 실제 Steam 업적 획득은 별도 검증 범위다. 2.1.25는 upstream 공식 테스트 범위(2.1.24) 밖이므로 Untested version 표시는 유지한다.
 
-서버 이전 시 작업 경로, 게임 설치 위치, LaunchAgent, Funnel, 자동화 명령을 함께 수정한다. 추출 실패·사용자 접속 시 마지막 게시 지도를 유지한다. 첫 전환에서 보존한 이전 Mapshot은 `/Volumes/External2TB/factorio-mapshot`이며 필요하면 Funnel 8443 대상을 localhost 8088로 되돌릴 수 있다.
+서버 이전 시 작업 경로, 게임 설치 위치, 두 LaunchAgent, Funnel, 일지 경로(`FACTORIO_WORKLOG_DIR`)를 함께 수정한다. 추출 실패·사용자 접속 시 마지막 게시 지도를 유지한다. 첫 전환에서 보존한 이전 Mapshot은 `/Volumes/External2TB/factorio-mapshot`이며 필요하면 Funnel 8443 대상을 localhost 8088로 되돌릴 수 있다.
