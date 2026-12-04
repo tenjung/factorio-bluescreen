@@ -10,6 +10,41 @@ const mapUrl = "/factory-map/index.html";
 
 export function ServerMap() {
   const frameRef = useRef<HTMLDivElement>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+
+  // The viewer is a full-window app. In a narrow frame something inside it scrolls the
+  // page sideways after loading, cutting off its left controls; undo that scroll whenever
+  // it happens. Same origin through the /factory-map rewrite.
+  useEffect(() => {
+    const frame = iframeRef.current;
+    if (!frame) return;
+    let view: Window | null = null;
+    const straighten = () => {
+      if (view && view.scrollX !== 0) view.scrollTo(0, view.scrollY);
+    };
+    const attach = () => {
+      try {
+        view?.removeEventListener("scroll", straighten);
+        view = frame.contentWindow;
+        if (!view?.document?.documentElement) return;
+        view.document.documentElement.style.overflow = "hidden";
+        view.addEventListener("scroll", straighten);
+        straighten();
+      } catch {
+        view = null; // not same-origin (local preview): leave it alone
+      }
+    };
+    frame.addEventListener("load", attach);
+    if (frame.contentDocument?.readyState === "complete") attach();
+    return () => {
+      frame.removeEventListener("load", attach);
+      try {
+        view?.removeEventListener("scroll", straighten);
+      } catch {
+        /* frame already gone */
+      }
+    };
+  }, []);
   const [full, setFull] = useState(false);
 
   // iPhone Safari has no element fullscreen, so the map covers the screen itself;
@@ -71,24 +106,12 @@ export function ServerMap() {
       <CardContent>
         <div ref={frameRef} className={full ? "factory-map-stage is-full" : "factory-map-stage"}>
           <iframe
+            ref={iframeRef}
             src={mapUrl}
             title="나우비스 공장 지도 — 확대 및 이동"
             className="factory-map-frame"
             allowFullScreen
             referrerPolicy="no-referrer"
-            onLoad={(event) => {
-              // The viewer is a full-window app; on narrow frames its status bar overflows
-              // and shifts the map sideways. Same origin via the /factory-map rewrite.
-              try {
-                const root = event.currentTarget.contentDocument?.documentElement;
-                if (root) {
-                  root.style.overflow = "hidden";
-                  root.scrollLeft = 0;
-                }
-              } catch {
-                /* cross-origin preview: leave the viewer as it is */
-              }
-            }}
           />
           {full ? (
             <button type="button" className="factory-map-close" onClick={close} aria-label="전체 화면 닫기">
