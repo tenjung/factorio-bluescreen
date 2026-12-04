@@ -7,6 +7,7 @@ import { ServerChat } from "@/components/server-chat";
 import { ServerSettings } from "@/components/server-settings";
 
 import {
+  ChevronRight,
   Clock3,
   Cpu,
   Database,
@@ -201,6 +202,7 @@ export function LiveStatus({
     {
       icon: Users,
       label: "접속 플레이어",
+      short: "접속",
       value: status?.playerCount ?? status?.players?.length,
       suffix: "명",
       detail: "현재 접속 인원",
@@ -208,6 +210,7 @@ export function LiveStatus({
     {
       icon: Clock3,
       label: "서버 가동 시간",
+      short: "가동",
       value: status?.uptime,
       suffix: "",
       detail: "전용 서버 프로세스",
@@ -215,6 +218,7 @@ export function LiveStatus({
     {
       icon: Cpu,
       label: "CPU 사용량",
+      short: "CPU",
       value: status?.cpu,
       suffix: "%",
       detail: "서버 프로세스 CPU",
@@ -222,6 +226,7 @@ export function LiveStatus({
     {
       icon: Database,
       label: "메모리 사용량",
+      short: "메모리",
       value: status?.memoryMiB,
       suffix: "MiB",
       detail: "서버 프로세스 메모리",
@@ -382,9 +387,71 @@ export function LiveStatus({
     </Card>
   );
 
+  const joinSteps = (
+    <ol className="grid gap-2 text-sm" aria-label="공개 서버 접속 순서">
+      <li>1. Factorio에서 멀티플레이를 선택하세요.</li>
+      <li>2. 공개 게임 찾아보기에서 dagaon games를 검색하세요.</li>
+      <li>3. 서버를 선택하고 접속 비밀번호를 입력하세요.</li>
+    </ol>
+  );
+  // Drop the leading uptime seconds Factorio puts on each line.
+  const lastLog = status?.logs?.at(-1)?.replace(/^\s*\d+\.\d+\s+/, "");
+  // Phone overview: one line per area instead of three tall cards.
+  const summaryRows = [
+    {
+      id: "players",
+      label: "플레이어",
+      value: status?.players
+        ? status.players.length
+          ? status.players.join(", ")
+          : "접속 중인 플레이어 없음"
+        : "확인 중",
+    },
+    {
+      id: "saves",
+      label: "최근 세이브",
+      value: recentSave
+        ? `${recentSave.name} · ${new Date(recentSave.modified).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit" })}${operations?.lastSave?.durationMs != null ? ` · 저장 ${operations.lastSave.durationMs}ms` : ""}`
+        : status?.saves
+          ? "저장 파일 없음"
+          : "확인 중",
+    },
+    {
+      id: "logs",
+      label: "최근 로그",
+      value: lastLog ?? (status?.logs ? "표시할 로그 없음" : "확인 중"),
+      mono: Boolean(lastLog),
+      extra:
+        operations && operations.connectionErrors > 0
+          ? `접속 오류 ${operations.connectionErrors}건`
+          : undefined,
+    },
+    { id: "map", label: "공장 지도", value: "나우비스 지도 보기" },
+  ];
+  const summaryCard = (
+    <Card className="mobile-summary">
+      <CardContent>
+        <ul>
+          {summaryRows.map(({ id, label, value, mono, extra }) => (
+            <li key={id}>
+              <button type="button" onClick={() => navigate(id)}>
+                <span className="summary-label">{label}</span>
+                <span className={mono ? "summary-value mono" : "summary-value"}>
+                  {value}
+                  {extra && <em>{extra}</em>}
+                </span>
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
+  );
+
   return (
     <>
-      <div className="demo-banner" role="status">
+      <div className="demo-banner live-banner" role="status">
         <div>
           <Radio size={16} />
           <span>
@@ -492,7 +559,7 @@ export function LiveStatus({
           <ServerSettings refreshKey={refreshKey} running={status?.running} />
         ))}
       {overview && (
-        <>
+        <div className="overview-stack">
           <section className="server-banner" aria-label="실제 서버 상태">
             <div className="server-identity">
               <div className="server-icon">
@@ -513,10 +580,10 @@ export function LiveStatus({
                       : "상태 확인 중"}
                   </Badge>
                 </div>
-                <p>
+                <p className="server-meta">
                   Mac mini <span className="metadata-divider" /> 실시간 조회
                 </p>
-                <p className="flex flex-wrap gap-x-4">
+                <p className="server-facts flex flex-wrap gap-x-4">
                   <span>
                     현재 월드{" "}
                     <strong className="break-all text-foreground">
@@ -527,7 +594,7 @@ export function LiveStatus({
                         " · 자동 일시정지 설정 켜짐"}
                     </strong>
                   </span>
-                  <span>
+                  <span className="server-save-time">
                     최근 세이브 수정{" "}
                     <strong className="text-foreground">
                       {recentSave
@@ -541,46 +608,89 @@ export function LiveStatus({
                 </p>
               </div>
             </div>
-            {publicView && publicAddress && (
-              <div className="grid gap-2">
-                <span className="text-xs text-muted-foreground">
-                  Factorio 외부 접속 주소
-                </span>
-                <div className="flex flex-wrap items-center gap-2">
-                  <code className="break-all">{publicAddress}</code>
-                  <Button
-                    variant="outline"
-                    onClick={async () => {
-                      try {
-                        await navigator.clipboard.writeText(publicAddress);
-                        setAddressFeedback("접속 주소를 복사했습니다.");
-                      } catch {
-                        setAddressFeedback("주소를 선택해 복사하세요.");
-                      }
-                    }}
-                  >
-                    주소 복사
-                  </Button>
-                </div>
-                {addressFeedback && (
-                  <p className="text-xs text-muted-foreground" role="status">
-                    {addressFeedback}
-                  </p>
-                )}
-              </div>
-            )}
             {!publicView && (
               <Button variant="outline" onClick={() => navigate("settings")}>
                 서버 설정
               </Button>
             )}
           </section>
+          <Card className="join-card mb-5 border-primary/25">
+            <CardHeader>
+              <div>
+                <CardTitle>공개 서버에서 함께하기</CardTitle>
+                <p className="section-caption">
+                  IP 주소 대신 서버 이름으로 찾아 접속하세요.
+                </p>
+              </div>
+            </CardHeader>
+            <CardContent className="grid gap-5 break-keep sm:grid-cols-2">
+              <div className="min-w-0">
+                <p className="text-xs text-muted-foreground">검색할 서버 이름</p>
+                <div className="mt-2 flex flex-wrap items-center gap-3">
+                  <strong className="break-words text-xl">dagaon games</strong>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText("dagaon games");
+                        setAddressFeedback("서버 이름을 복사했습니다.");
+                      } catch {
+                        setAddressFeedback("서버 이름을 선택해 복사하세요.");
+                      }
+                    }}
+                  >
+                    서버 이름 복사
+                  </Button>
+                </div>
+                <p className="join-note mt-2 text-sm text-muted-foreground">
+                  Space Age 친목 서버 · 접속 비밀번호가 필요합니다.
+                </p>
+              </div>
+              <details className="join-steps">
+                <summary>접속 방법 보기</summary>
+                {joinSteps}
+              </details>
+              <div className="join-steps-desktop">{joinSteps}</div>
+              {publicView && publicAddress && (
+                <div className="min-w-0 border-t border-border pt-3 sm:col-span-2">
+                  <p className="mb-2 text-xs text-muted-foreground">
+                    이름으로 찾기 어렵다면 · 멀티플레이 → 주소로 연결
+                  </p>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <code className="break-all text-sm">{publicAddress}</code>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(publicAddress);
+                          setAddressFeedback("접속 주소를 복사했습니다.");
+                        } catch {
+                          setAddressFeedback("주소를 선택해 복사하세요.");
+                        }
+                      }}
+                    >
+                      주소 복사
+                    </Button>
+                  </div>
+                </div>
+              )}
+              {addressFeedback && (
+                <p className="text-xs text-muted-foreground sm:col-span-2" role="status">
+                  {addressFeedback}
+                </p>
+              )}
+            </CardContent>
+          </Card>
           <div className="stats-grid">
-            {metrics.map(({ icon: Icon, label, value, suffix, detail }) => (
+            {metrics.map(({ icon: Icon, label, short, value, suffix, detail }) => (
               <Card className="stat-card" key={label}>
                 <CardContent>
                   <div className="stat-label">
-                    {label}
+                    <span className="stat-long">{label}</span>
+                    <span className="stat-short">{short}</span>
                     <Icon size={17} />
                   </div>
                   <div className="stat-value">
@@ -592,6 +702,7 @@ export function LiveStatus({
               </Card>
             ))}
           </div>
+          {summaryCard}
           <div className="middle-grid">
             <Card className="performance-card">
               <CardHeader>
@@ -701,7 +812,7 @@ export function LiveStatus({
             {logsCard}
             {savesCard}
           </div>
-        </>
+        </div>
       )}
     </>
   );

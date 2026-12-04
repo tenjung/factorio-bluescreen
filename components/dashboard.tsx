@@ -1054,6 +1054,36 @@ export function Dashboard({
           </footer>
         </main>
       </div>
+      <nav className="mobile-tabbar" aria-label="모바일 주 메뉴">
+        {navigation
+          .filter(({ id }) => ["overview", "map", "players", "logs"].includes(id))
+          .map(({ id, label, icon: Icon }) => (
+            <Link
+              key={id}
+              href={id === "overview" ? "/" : `/${id}`}
+              aria-current={page === id ? "page" : undefined}
+              prefetch={false}
+              onNavigate={(event) => {
+                event.preventDefault();
+                navigate(id);
+              }}
+            >
+              <Icon size={20} />
+              <span>{id === "overview" ? "홈" : id === "map" ? "지도" : id === "logs" ? "로그" : label}</span>
+            </Link>
+          ))}
+        <button
+          type="button"
+          aria-label="전체 메뉴 열기"
+          aria-current={
+            ["overview", "map", "players", "logs"].includes(page) ? undefined : "page"
+          }
+          onClick={() => setMobileNav(true)}
+        >
+          <MoreHorizontal size={20} />
+          <span>더보기</span>
+        </button>
+      </nav>
       <Dialog
         open={action !== null}
         onOpenChange={(open) => {
