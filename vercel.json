@@ -3,5 +3,19 @@
   "framework": "nextjs",
   "buildCommand": "npm run build",
   "installCommand": "npm ci",
-  "outputDirectory": ".next"
+  "outputDirectory": ".next",
+  "rewrites": [
+    {
+      "source": "/factory-map/:path*",
+      "destination": "https://day7-mac.tail27c6d8.ts.net:8443/:path*"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/factory-map/:path*",
+      "headers": [
+        { "key": "x-vercel-enable-rewrite-caching", "value": "1" }
+      ]
+    }
+  ]
 }

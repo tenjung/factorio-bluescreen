@@ -3,7 +3,7 @@ import DashboardPage from "../page";
 
 export const dynamic = "force-dynamic";
 
-const sections = new Set(["chat", "players", "saves", "logs", "settings"]);
+const sections = new Set(["map", "chat", "players", "saves", "logs", "settings"]);
 
 export default async function SectionPage({
   params,

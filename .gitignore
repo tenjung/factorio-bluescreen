@@ -9,3 +9,5 @@ out/
 .vercel
 
 .agent-build/
+
+__pycache__/

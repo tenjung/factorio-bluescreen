@@ -1,0 +1,12 @@
+#!/opt/homebrew/bin/python3
+import sys,os,json
+from pathlib import Path
+root=Path(__file__).resolve().parent
+args=sys.argv[1:]
+# Only the CLI's private temporary mod is adjusted; the Steam installation is read-only.
+if '--mod-directory' in args:
+ mods=Path(args[args.index('--mod-directory')+1]).resolve()
+ if not mods.is_relative_to(root/'work'): raise SystemExit('Refusing mod directory outside isolated work directory')
+ p=mods/'mapshot/info.json';info=json.loads(p.read_text());info['factorio_version']='2.1';info['dependencies']=['base >= 2.1'];p.write_text(json.dumps(info))
+binary='/Volumes/External2TB/SteamLibrary/steamapps/common/Factorio/factorio.app/Contents/MacOS/factorio'
+os.execv(binary,[binary,'--config',str(root/'config.ini')]+args)

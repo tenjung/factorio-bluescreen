@@ -1,6 +1,7 @@
 "use client";
 
 import { LiveStatus } from "@/components/live-status";
+import { ServerMap } from "@/components/server-map";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -20,6 +21,7 @@ import {
   FileText,
   HardDrive,
   LayoutDashboard,
+  Map,
   Menu,
   MessageSquare,
   MoreHorizontal,
@@ -54,6 +56,7 @@ import { cn } from "@/lib/utils";
 
 const navigation = [
   { id: "overview", label: "상황판", icon: LayoutDashboard },
+  { id: "map", label: "공장 지도", icon: Map },
   { id: "players", label: "플레이어", icon: Users },
   { id: "saves", label: "세이브 관리", icon: Database },
   { id: "logs", label: "서버 로그", icon: Terminal },
@@ -416,6 +419,8 @@ export function Dashboard({
               <p>
                 {page === "overview"
                   ? "공장은 계속 돌아갑니다. 모든 운영 현황을 한곳에서 확인하세요."
+                  : page === "map"
+                    ? "게임 접속 없이 나우비스 공장을 확대하고 둘러보세요."
                   : page === "players"
                     ? "공장을 함께 만드는 플레이어를 확인하세요."
                     : page === "saves"
@@ -430,7 +435,7 @@ export function Dashboard({
             <Button
               variant="outline"
               onClick={() =>
-                live
+                live || page === "map"
                   ? setRefreshKey((key) => key + 1)
                   : setNotice(
                       "미리보기 데이터를 표시하고 있습니다. 실시간 갱신은 에이전트 연결 후 사용할 수 있습니다.",
@@ -441,7 +446,9 @@ export function Dashboard({
               새로고침
             </Button>
           </div>
-          {live ? (
+          {page === "map" ? (
+            <ServerMap key={refreshKey} />
+          ) : live ? (
             <LiveStatus
               publicView={publicView}
               publicAddress={publicAddress}

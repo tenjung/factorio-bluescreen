@@ -1,0 +1,17 @@
+diff --git a/src/FactorioMapRenderer/Game/FactorioInstallation.cs b/src/FactorioMapRenderer/Game/FactorioInstallation.cs
+index d3f6b8d..2774b78 100644
+--- a/src/FactorioMapRenderer/Game/FactorioInstallation.cs
++++ b/src/FactorioMapRenderer/Game/FactorioInstallation.cs
+@@ -41,6 +41,12 @@ public sealed record FactorioInstallation(string Directory, string DataDirectory
+ 
+     private static string? FindBinary(string directory)
+     {
++        // Local macOS trial: accept only the installed app executable on macOS.
++        if (OperatingSystem.IsMacOS())
++        {
++            string mac = Path.Combine(directory, "MacOS", "factorio");
++            return File.Exists(mac) ? mac : null;
++        }
+         string arch = System.Runtime.InteropServices.RuntimeInformation.OSArchitecture == System.Runtime.InteropServices.Architecture.Arm64 ? "arm64" : "x64";
+         // The Steam build keeps the real binary in x64_ and a launcher script in x64.
+         string[] candidates = arch == "arm64"
