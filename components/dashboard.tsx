@@ -447,7 +447,7 @@ export function Dashboard({
             </Button>
           </div>
           {page === "map" ? (
-            <ServerMap key={refreshKey} />
+            <ServerMap key={refreshKey} canGenerate={!publicView} />
           ) : live ? (
             <LiveStatus
               publicView={publicView}

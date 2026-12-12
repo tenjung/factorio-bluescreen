@@ -1,3 +1,4 @@
+import { factorioMapGeneration } from "@/lib/factorio-map-generation";
 import { connectionError, factorioLogPath, summarizeOperations } from "@/lib/factorio-log";
 import { loadedWorld } from "@/lib/factorio-loaded-world";
 import { factorioSaveFiles } from "@/lib/factorio-save-files";
@@ -76,7 +77,8 @@ export async function GET(request: Request) {
       view === "settings" ||
       view === "chat" ||
       view === "addresses" ||
-      view === "save-files"
+      view === "save-files" ||
+      view === "map-generation"
       ? view
       : "status",
   );
@@ -87,7 +89,8 @@ function settingsView(view: string | null) {
     view === "switch-world" ||
     view === "control" ||
     view === "chat" ||
-    view === "save-files"
+    view === "save-files" ||
+    view === "map-generation"
     ? view
     : "settings";
 }
@@ -102,11 +105,12 @@ async function handle(
     | "control"
     | "chat"
     | "addresses"
-    | "save-files",
+    | "save-files"
+    | "map-generation",
 ) {
   const settings = view !== "status";
   const stream =
-    (view === "chat" || view === "status") &&
+    (view === "chat" || view === "status" || view === "map-generation") &&
     request.method === "GET" &&
     new URL(request.url).searchParams.get("stream") === "1";
   const publicView = process.env.VERCEL_ENV === "production";
@@ -182,6 +186,8 @@ async function handle(
                     : 5000,
               ),
       });
+      if (view === "map-generation" && !stream)
+        return new Response(upstream.body, { status: upstream.status, headers: { ...headers, "Content-Type": "application/json" } });
       if (view === "save-files") {
         if (file !== null && upstream.ok) {
           if (upstream.headers.get("content-type") !== "application/zip")
@@ -280,6 +286,7 @@ async function handle(
     if (settings) {
       const root = process.env.FACTORIO_SERVER_DIR;
       if (!root) throw new Error("Missing dedicated server directory");
+      if (view === "map-generation") return await factorioMapGeneration(request);
       if (view === "save-files") return await factorioSaveFiles(root, request);
       if (view === "addresses")
         return Response.json(await factorioAddresses(), { headers });

@@ -27,7 +27,11 @@ with (root / 'refresh.lock').open('w') as lock:
     version = uuid.uuid4().hex
     run = root / 'runs' / version
     run.mkdir(parents=True)
-    source = max((server / 'data/saves').glob('*.zip'), key=lambda p: p.stat().st_mtime_ns)
+    saves = (server / 'data/saves').resolve()
+    requested = os.environ.get('FACTORIO_MAP_SOURCE')
+    source = Path(requested).resolve() if requested else max(saves.glob('*.zip'), key=lambda p: p.stat().st_mtime_ns)
+    if source.parent != saves or source.suffix != '.zip' or not source.is_file():
+        raise RuntimeError('Invalid source save; previous map retained.')
     fingerprint = sha(source)
     snapshot = run / 'latest.zip'
     shutil.copy2(source, snapshot)

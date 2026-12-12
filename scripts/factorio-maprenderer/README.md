@@ -14,3 +14,7 @@ LaunchAgent `com.factorio.maprenderer`가 정적 서버를 실행한다. Tailsca
 업적 검증은 원본 파일 불변까지 확인한다. 기존 세이브가 애초에 업적 획득 가능한 상태인지와 실제 Steam 업적 획득은 별도 검증 범위다. 2.1.25는 upstream 공식 테스트 범위(2.1.24) 밖이므로 Untested version 표시는 유지한다.
 
 서버 이전 시 작업 경로, 게임 설치 위치, 두 LaunchAgent, Funnel, 일지 경로(`FACTORIO_WORKLOG_DIR`)를 함께 수정한다. 추출 실패·사용자 접속 시 마지막 게시 지도를 유지한다. 첫 전환에서 보존한 이전 Mapshot은 `/Volumes/External2TB/factorio-mapshot`이며 필요하면 Funnel 8443 대상을 localhost 8088로 되돌릴 수 있다.
+
+수동 지도 생성은 관리자/로컬 `/map`의 **지금 지도 생성** 버튼에서 설정 비밀번호로 실행한다. 공개 운영 웹은 기존 읽기 전용 정책을 유지한다. `nightly.mjs --manual`은 당일 성공 여부와 무관하게 접속자를 확인하고 `/save web-map-...` 완료를 실제 서버 로그 이벤트로 확인한 다음 그 저장본 복사본을 렌더링한다. 수동 실행은 새벽 일정의 성공 기록을 바꾸지 않는다. 진행 상태는 Mac 관리 에이전트의 SSE로 전달하며, 렌더러의 `refresh.lock`과 관리 API 작업 잠금으로 중복 작업을 막는다.
+
+변경 후 `npm run build:agent`로 만든 `.agent-build/server.mjs`를 `~/Library/Application Support/FactorioBluescreen/server.mjs`에 반영하고 관리 에이전트를 재시작해야 한다. 수동 생성 오류 로그는 `/Volumes/External2TB/factorio-maprenderer/manual.log`, 렌더링 상세 로그는 `refresh-render.log`에 남는다. 게임 서버 재시작은 필요 없다.

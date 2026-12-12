@@ -1,14 +1,97 @@
 "use client";
 
-import { ExternalLink, Map, Maximize2, X } from "lucide-react";
+import { ExternalLink, Map, Maximize2, RefreshCw, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+
+const generationEndpoint = "/api/server-status?view=map-generation";
 const mapUrl = "/factory-map/index.html";
 
-export function ServerMap() {
+export function ServerMap({ canGenerate = false }: { canGenerate?: boolean }) {
+  const [dialog, setDialog] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [password, setPassword] = useState("");
+  const [generationRevision, setGenerationRevision] = useState(0);
+  const [generating, setGenerating] = useState(false);
+  const [message, setMessage] = useState("");
+  const [mapSrc, setMapSrc] = useState(mapUrl);
+
+  useEffect(() => {
+    if (!password) return;
+    const controller = new AbortController();
+    async function observe() {
+      // SSE reconnects after the proxy's stream window; it never polls the game.
+      while (!controller.signal.aborted) {
+        const response = await fetch(`${generationEndpoint}&stream=1`, {
+          headers: { "x-settings-password": password }, cache: "no-store", signal: controller.signal,
+        });
+        if (!response.ok || !response.body) throw new Error("Status stream unavailable");
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        try {
+          while (true) {
+            const chunk = await reader.read();
+            if (chunk.done) break;
+            buffer += decoder.decode(chunk.value, { stream: true });
+            let boundary;
+            while ((boundary = buffer.indexOf("\n\n")) !== -1) {
+              const event = buffer.slice(0, boundary);
+              buffer = buffer.slice(boundary + 2);
+              const data = event.split("\n").find(line => line.startsWith("data: "));
+              if (!data) continue;
+              const job = JSON.parse(data.slice(6));
+              if (controller.signal.aborted) return;
+              setMessage(job.message);
+              setGenerating(job.state === "running");
+              if (job.state !== "running") {
+                if (job.state === "succeeded") setMapSrc(`${mapUrl}?generated=${Date.now()}`);
+                return;
+              }
+            }
+          }
+        } finally { await reader.cancel(); }
+      }
+    }
+    observe().catch(() => {
+      if (!controller.signal.aborted) {
+        setGenerating(false);
+        setMessage("진행 상태 연결이 끊겼습니다. 생성 상태 확인 버튼으로 다시 확인해 주세요.");
+      }
+    });
+    return () => controller.abort();
+  }, [password, generationRevision]);
+
+  async function generate(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setGenerating(true);
+    setMessage("");
+    try {
+      const response = await fetch(generationEndpoint, {
+        method: "POST", headers: { "Content-Type": "application/json", "x-settings-password": draft },
+        body: JSON.stringify({ action: "generate" }),
+      });
+      if (!response.ok) {
+        setMessage(response.status === 401 ? "관리자 비밀번호를 확인해 주세요." : response.status === 409
+          ? "이미 지도 생성이나 다른 서버 작업이 진행 중입니다." : "지도 생성 요청을 보내지 못했습니다.");
+        setGenerating(false);
+        return;
+      }
+      setPassword(draft);
+      setGenerationRevision(value => value + 1);
+      setDialog(false);
+    } catch {
+      setGenerating(false);
+      setMessage("요청 결과를 확인하지 못했습니다. 진행 상태를 확인한 후 다시 시도해 주세요.");
+    }
+  }
+
   const frameRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
@@ -95,6 +178,10 @@ export function ServerMap() {
         </div>
         <div className="factory-map-actions">
           <Badge variant="outline">스냅샷 지도</Badge>
+          {canGenerate && <Button type="button" size="sm" variant="outline" disabled={generating} onClick={() => { setMessage(""); setDialog(true); }}>
+            <RefreshCw size={14} /> {generating ? "지도 생성 중…" : "지금 지도 생성"}
+          </Button>}
+          {canGenerate && password && !generating && <Button type="button" size="sm" variant="ghost" onClick={() => setGenerationRevision(value => value + 1)}>생성 상태 확인</Button>}
           <a href={mapUrl} target="_blank" rel="noreferrer" className="factory-map-link">
             새 탭 <ExternalLink size={14} />
           </a>
@@ -104,10 +191,25 @@ export function ServerMap() {
         </div>
       </CardHeader>
       <CardContent>
+        {message && <p className="factory-map-caption" role="status">{message}</p>}
+        <Dialog open={dialog} onOpenChange={setDialog}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>지금 지도 생성</DialogTitle>
+              <DialogDescription>접속자가 없으면 현재 상태를 저장하고 복사본으로 지도를 생성합니다. 생성 중 접속하면 중단하며, 완료 전까지 기존 지도를 보여줍니다.</DialogDescription>
+            </DialogHeader>
+            <form onSubmit={generate} className="grid gap-4">
+              <Label htmlFor="map-admin-password">관리자 설정 비밀번호</Label>
+              <Input id="map-admin-password" type="password" autoComplete="current-password" required value={draft} onChange={event => setDraft(event.target.value)} />
+              {message && <p role="status">{message}</p>}
+              <Button type="submit" disabled={generating}>{generating ? "요청 중…" : "현재 저장본으로 생성"}</Button>
+            </form>
+          </DialogContent>
+        </Dialog>
         <div ref={frameRef} className={full ? "factory-map-stage is-full" : "factory-map-stage"}>
           <iframe
             ref={iframeRef}
-            src={mapUrl}
+            src={mapSrc}
             title="나우비스 공장 지도 — 확대 및 이동"
             className="factory-map-frame"
             allowFullScreen
