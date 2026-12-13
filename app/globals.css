@@ -19,6 +19,19 @@
   font-size: 13px;
   padding: 8px 0;
 }
+.factory-map-generate-icon {
+  position: relative;
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+}
+.factory-map-generate-icon > svg:last-child {
+  position: absolute;
+  right: -2px;
+  bottom: -1px;
+  background: #191b20;
+  border-radius: 2px;
+}
 .factory-map-stage {
   position: relative;
 }
@@ -46,11 +59,15 @@
   border: 0;
   border-radius: 0;
 }
-.factory-map-close {
+.factory-map-controls {
   position: absolute;
-  /* Bottom right: the map viewer keeps its own status and controls along the top. */
-  bottom: calc(28px + env(safe-area-inset-bottom));
+  /* Above the viewer's planet tabs and coordinate strip. */
+  bottom: calc(80px + env(safe-area-inset-bottom));
   right: max(12px, env(safe-area-inset-right));
+  display: flex;
+  gap: 8px;
+}
+.factory-map-control {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -62,6 +79,11 @@
   color: #f3e6d2;
   font-size: 14px;
   backdrop-filter: blur(6px);
+}
+.factory-map-info {
+  width: 44px;
+  padding: 0;
+  justify-content: center;
 }
 html.map-locked,
 html.map-locked body {

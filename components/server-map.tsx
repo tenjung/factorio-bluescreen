@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, Map, Maximize2, RefreshCw, X } from "lucide-react";
+import { ExternalLink, Info, LoaderCircle, Map, Maximize2, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -129,6 +129,80 @@ export function ServerMap({ canGenerate = false }: { canGenerate?: boolean }) {
     };
   }, []);
   const [full, setFull] = useState(false);
+  const showInformation = useRef<() => void>(() => {});
+
+  // The viewer is served through our same-origin rewrite. Keep this display-only
+  // behavior here so newly generated snapshots inherit it without renderer changes.
+  useEffect(() => {
+    const frame = iframeRef.current;
+    if (!frame || !full) return;
+    let detach = () => {};
+    const attach = () => {
+      detach();
+      const doc = frame.contentDocument;
+      const status = doc?.getElementById("statusbar");
+      const map = doc?.getElementById("map");
+      if (!doc || !status || !map) return;
+
+      const style = doc.createElement("style");
+      style.textContent = `
+        #statusbar { transition: opacity 300ms ease, visibility 300ms; }
+        #statusbar.factory-info-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+        @media (prefers-reduced-motion: reduce) { #statusbar { transition: none; } }
+      `;
+      doc.head.append(style);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const hide = () => {
+        clearTimeout(timer);
+        status.classList.add("factory-info-hidden");
+        status.inert = true;
+        status.setAttribute("aria-hidden", "true");
+      };
+      const show = () => {
+        clearTimeout(timer);
+        status.classList.remove("factory-info-hidden");
+        status.inert = false;
+        status.removeAttribute("aria-hidden");
+        // A snapshot may still be loading when fullscreen is opened.
+        if (!status.hidden) timer = setTimeout(hide, 3000);
+      };
+      const onMove = (event: PointerEvent) => {
+        if (event.buttons || event.pointerType === "touch") hide();
+      };
+      const onKey = (event: KeyboardEvent) => {
+        if (["+", "-", "=", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) hide();
+      };
+      const observer = new MutationObserver(show);
+      observer.observe(status, { attributes: true, attributeFilter: ["hidden"] });
+      map.addEventListener("pointermove", onMove, { passive: true });
+      map.addEventListener("touchmove", hide, { passive: true });
+      map.addEventListener("wheel", hide, { passive: true });
+      map.addEventListener("click", hide, true); // Includes zoom controls that stop bubbling.
+      map.addEventListener("keydown", onKey);
+      showInformation.current = show;
+      show();
+      detach = () => {
+        clearTimeout(timer);
+        observer.disconnect();
+        map.removeEventListener("pointermove", onMove);
+        map.removeEventListener("touchmove", hide);
+        map.removeEventListener("wheel", hide);
+        map.removeEventListener("click", hide, true);
+        map.removeEventListener("keydown", onKey);
+        status.classList.remove("factory-info-hidden");
+        status.inert = false;
+        status.removeAttribute("aria-hidden");
+        style.remove();
+        showInformation.current = () => {};
+      };
+    };
+    frame.addEventListener("load", attach);
+    if (frame.contentDocument?.readyState === "complete") attach();
+    return () => {
+      frame.removeEventListener("load", attach);
+      detach();
+    };
+  }, [full]);
 
   // iPhone Safari has no element fullscreen, so the map covers the screen itself;
   // where the browser allows it, real fullscreen is used on top of that.
@@ -179,7 +253,10 @@ export function ServerMap({ canGenerate = false }: { canGenerate?: boolean }) {
         <div className="factory-map-actions">
           <Badge variant="outline">스냅샷 지도</Badge>
           {canGenerate && <Button type="button" size="sm" variant="outline" disabled={generating} onClick={() => { setMessage(""); setDialog(true); }}>
-            <RefreshCw size={14} /> {generating ? "지도 생성 중…" : "지금 지도 생성"}
+            {generating ? <LoaderCircle size={14} className="animate-spin motion-reduce:animate-none" /> : (
+              <span className="factory-map-generate-icon" aria-hidden="true"><Map size={14} /><Plus size={9} /></span>
+            )}
+            {generating ? "지도 생성 중…" : "지금 지도 생성"}
           </Button>}
           {canGenerate && password && !generating && <Button type="button" size="sm" variant="ghost" onClick={() => setGenerationRevision(value => value + 1)}>생성 상태 확인</Button>}
           <a href={mapUrl} target="_blank" rel="noreferrer" className="factory-map-link">
@@ -216,9 +293,14 @@ export function ServerMap({ canGenerate = false }: { canGenerate?: boolean }) {
             referrerPolicy="no-referrer"
           />
           {full ? (
-            <button type="button" className="factory-map-close" onClick={close} aria-label="전체 화면 닫기">
-              <X size={18} /> 닫기
-            </button>
+            <div className="factory-map-controls">
+              <button type="button" className="factory-map-control factory-map-info" onClick={() => showInformation.current()} aria-label="지도 저장 정보 보기" title="지도 저장 정보 보기">
+                <Info size={18} />
+              </button>
+              <button type="button" className="factory-map-control" onClick={close} aria-label="전체 화면 닫기">
+                <X size={18} /> 닫기
+              </button>
+            </div>
           ) : (
             <button type="button" className="factory-map-tap" onClick={open} aria-label="지도를 전체 화면으로 열기">
               <Maximize2 size={16} /> 눌러서 전체 화면
